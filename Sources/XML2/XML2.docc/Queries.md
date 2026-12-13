@@ -140,3 +140,22 @@ print(result == .number(42)) // true
 ## See Also
 
 - <doc:ReadingBooks>
+
+## Read one result
+
+On a document or element, `firstElement(matching:)` skips non-element items
+and returns nil for an empty selection. The XPath engine still evaluates
+the full expression. The scalar helpers require the matching XPath type.
+Use an explicit XPath conversion when selecting text or testing presence.
+
+```swift
+import XML2
+
+let doc = try XMLDocument("<items><item id='1'>Swift</item></items>")
+if let item = try doc.firstElement(matching: "/items/item") {
+    let name = try item.xpathString("string(.)")
+    let hasID = try item.xpathBool("boolean(@id)")
+    let count = try doc.xpathNumber("count(/items/item)")
+    precondition(name == "Swift" && hasID && count == 1)
+}
+```

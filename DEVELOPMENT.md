@@ -46,14 +46,15 @@ PowerShell in this checkout, set the path to your bootstrapped vcpkg installatio
 ```powershell
 $env:VCPKG_ROOT = "C:\src\vcpkg"
 . .\Scripts\windows.ps1 -Install
-swift test
-swift test -c release
+swift test @XmlSwiftPMArgs
+swift test -c release @XmlSwiftPMArgs
 ```
 
 The script installs the dynamic `libxml2:x64-windows` triplet and prepends
 its include, library and DLL paths to the current process environment.
-Omit `-Install` on later runs. When building a consuming app, set these
-variables in the shell that launches SwiftPM or the IDE. Deploy the vcpkg
+Omit `-Install` on later runs. Pass `@XmlSwiftPMArgs` to SwiftPM commands
+such as `swift build @XmlSwiftPMArgs` so the Clang importer and linker
+receive the search paths explicitly. Deploy the vcpkg
 runtime DLLs with the app or keep the vcpkg bin directory on PATH.
 
 The Windows manifest uses a C target linked with `libxml2.lib` and

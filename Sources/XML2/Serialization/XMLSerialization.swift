@@ -152,3 +152,47 @@ extension XMLDocument.Tree {
         return try body(span)
     }
 }
+
+extension XMLDocument {
+    /// Serializes the document as UTF-8 using its XML or HTML syntax.
+    ///
+    /// - Parameters:
+    ///   - options: Formatting and declaration flags for the output.
+    public func serializedString(options: SerializationOptions = []) throws(XMLError) -> String {
+        try withSerializedBytes(encoding: .utf8, options: options, Self.decodeUTF8)
+    }
+
+    fileprivate static func decodeUTF8(_ bytes: Span<UInt8>) -> String {
+        bytes.withUnsafeBufferPointer { String(decoding: $0, as: UTF8.self) }
+    }
+}
+
+extension XMLNode {
+    /// Serializes this fragment in its current namespace context.
+    ///
+    /// - Parameters:
+    ///   - options: Formatting and declaration flags for the output.
+    public func serializedString(options: XMLDocument.SerializationOptions = []) throws(XMLError) -> String {
+        try withSerializedBytes(encoding: .utf8, options: options, XMLDocument.decodeUTF8)
+    }
+}
+
+extension XMLElement {
+    /// Includes the element's own tags and preserves the document's XML or HTML syntax.
+    ///
+    /// - Parameters:
+    ///   - options: Formatting and declaration flags for the output.
+    public func serializedString(options: XMLDocument.SerializationOptions = []) throws(XMLError) -> String {
+        try node.serializedString(options: options)
+    }
+}
+
+extension XMLDocument {
+    /// Serializes an XML document as a UTF-8 string. HTML documents retain HTML syntax.
+    ///
+    /// - Parameters:
+    ///   - options: Formatting and declaration flags for the output.
+    public func xmlString(options: SerializationOptions = []) throws(XMLError) -> String {
+        try serializedString(options: options)
+    }
+}

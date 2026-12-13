@@ -18,3 +18,10 @@ foreach ($file in 'include\libxml2\libxml\parser.h', 'lib\libxml2.lib', 'bin\lib
 $env:INCLUDE = "$XmlPrefix\include\libxml2;$XmlPrefix\include;$env:INCLUDE"
 $env:LIB = "$XmlPrefix\lib;$env:LIB"
 $env:PATH = "$XmlPrefix\bin;$env:PATH"
+
+# Swift's Clang importer does not reliably inherit MSVC's INCLUDE paths.
+$XmlSwiftPMArgs = @(
+    '-Xcc', "-I$XmlPrefix\include\libxml2",
+    '-Xcc', "-I$XmlPrefix\include",
+    '-Xlinker', "/LIBPATH:$XmlPrefix\lib"
+)

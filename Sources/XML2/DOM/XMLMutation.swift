@@ -33,6 +33,58 @@ extension XMLElement {
         return XMLElement(tree: tree, pointer: added.pointer)
     }
 
+    /// Appends a complete element with literal text and unqualified attributes.
+    /// Invalid content leaves the parent unchanged.
+    ///
+    /// - Parameters:
+    ///   - name: The local name without a namespace prefix.
+    ///   - text: Literal text to escape when writing the element.
+    ///   - attributes: Unqualified attribute names and literal values.
+    ///   - namespace: The namespace binding for this element.
+    @discardableResult
+    public func appendElement(
+        _ name: String,
+        text: String,
+        attributes: [String: String] = [:],
+        namespace: XMLNamespace? = nil
+    ) throws(XMLError) -> XMLElement {
+        try validateContent(text)
+        let child = try tree.makeElement(name, namespace: namespace, parent: pointer)
+        let element = XMLElement(tree: tree, pointer: child)
+        do throws(XMLError) {
+            for (key, value) in attributes.sorted(by: { $0.key < $1.key }) {
+                try element.setAttribute(key, value: value)
+            }
+            guard let content = xmlNewDocText(tree.pointer, text) else { throw XMLError.allocationFailed }
+            guard xmlAddChild(child, content) != nil else {
+                xmlFreeNode(content)
+                throw XMLError.allocationFailed
+            }
+        } catch {
+            xmlFreeNode(child)
+            throw error
+        }
+        _ = try append(child)
+        return element
+    }
+
+    /// Configures a live child. Edits made before a thrown error remain in the tree.
+    ///
+    /// - Parameters:
+    ///   - name: The local name without a namespace prefix.
+    ///   - namespace: The namespace binding for this element.
+    ///   - configure: A synchronous operation on the newly attached child.
+    @discardableResult
+    public func appendElement(
+        _ name: String,
+        namespace: XMLNamespace? = nil,
+        _ configure: (XMLElement) throws -> Void
+    ) throws -> XMLElement {
+        let child = try appendElement(name, namespace: namespace)
+        try configure(child)
+        return child
+    }
+
     /// Adjacent text is coalesced. The returned handle refers to the resulting node.
     ///
     /// - Parameters:

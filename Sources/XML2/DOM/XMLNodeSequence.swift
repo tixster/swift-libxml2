@@ -110,3 +110,39 @@ extension XMLElement {
     /// Starts below this element and never visits its siblings.
     public var descendantElements: XMLElementSequence { XMLElementSequence(nodes: descendantNodes) }
 }
+
+extension XMLElementSequence {
+    /// Returns the first match by local name. A nil URI matches only unqualified elements.
+    ///
+    /// - Parameters:
+    ///   - name: The local name without a namespace prefix.
+    ///   - uri: The exact namespace URI, or nil for an unqualified name.
+    public func first(named name: String, namespaceURI uri: String? = nil) -> XMLElement? {
+        first { $0.matches(name, namespaceURI: uri) }
+    }
+
+    /// Lazily filters by local name. A nil URI matches only unqualified elements.
+    ///
+    /// - Parameters:
+    ///   - name: The local name without a namespace prefix.
+    ///   - uri: The exact namespace URI, or nil for an unqualified name.
+    public func named(_ name: String, namespaceURI uri: String? = nil) -> LazyFilterSequence<Self> {
+        lazy.filter { $0.matches(name, namespaceURI: uri) }
+    }
+
+    /// Finds the first literal id attribute match without requiring a DTD or ID registration.
+    ///
+    /// - Parameters:
+    ///   - id: The case-sensitive value of the unqualified id attribute.
+    public func first(withID id: String) -> XMLElement? {
+        first { $0[attribute: "id"]?.utf8.elementsEqual(id.utf8) == true }
+    }
+
+    /// Lazily selects elements whose class attribute contains the given token.
+    ///
+    /// - Parameters:
+    ///   - token: A single class name without ASCII whitespace.
+    public func withClass(_ token: String) -> LazyFilterSequence<Self> {
+        lazy.filter { $0.hasClass(token) }
+    }
+}

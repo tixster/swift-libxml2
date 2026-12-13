@@ -77,6 +77,6 @@ jobs:
           $env:VCPKG_ROOT = $env:VCPKG_INSTALLATION_ROOT ?? 'C:\vcpkg'
           . ./Scripts/windows.ps1 -Install
           swift --version
-          swift test
+          swift test @XmlSwiftPMArgs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          swift test -c release
+          swift test -c release @XmlSwiftPMArgs

@@ -1,6 +1,34 @@
 import Testing
 import XML2
 
+@Test func namedChildren() throws {
+    let doc = try XMLDocument(
+        """
+        <r xmlns:x="urn:b">
+          <group><book>nested</book></group>
+          <x:book>one</x:book><book id="42">first</book>
+          <!-- gap --><book xmlns="urn:b">two</book><book>last</book>
+        </r>
+        """
+    )
+    let candidate = doc.root
+    let root = try #require(candidate)
+    #expect(root[child: "book"]?[attribute: "id"] == "42")
+    #expect(root.children(named: "book").map(\.text) == ["first", "last"])
+    #expect(root[child: "book", namespaceURI: "urn:b"]?.text == "one")
+    #expect(root.children(named: "book", namespaceURI: "urn:b").map(\.text) == ["one", "two"])
+    #expect(root[child: "missing"] == nil)
+    #expect(root.children(named: "Book").isEmpty)
+    #expect(root[child: "book\0suffix"] == nil)
+}
+
+@Test func childNamesPreserveUnicodeSpelling() throws {
+    let doc = try XMLDocument("<r><é/><e\u{301}/></r>")
+    let candidate = doc.root
+    let root = try #require(candidate)
+    #expect(root.children(named: "é").count == 1)
+}
+
 @Test func lazyTreeTraversal() throws {
     let doc = try XMLDocument("<!--before--><r>text<a><b/><c>ok</c></a><!--m--><d/></r><?end done?>")
     let candidate = doc.root

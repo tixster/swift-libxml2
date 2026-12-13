@@ -29,6 +29,7 @@ Choose a reader when events can be processed in order.
 - ``XMLNode``
 - ``XMLNodeSequence``
 - ``XMLElementSequence``
+- ``XMLQueryable``
 - ``XPathContext``
 - ``XPathExpression``
 - ``XPathResult``

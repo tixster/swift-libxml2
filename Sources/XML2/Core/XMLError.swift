@@ -54,6 +54,12 @@ public enum XMLError: Error, Equatable, Sendable {
     case invalidXPathFunction(String)
     /// A scalar result was supplied where a node set was required.
     case expectedNodeSet
+    /// The XPath result was not a string.
+    case expectedXPathString
+    /// The XPath result was not a number.
+    case expectedXPathNumber
+    /// The XPath result was not a Boolean.
+    case expectedXPathBoolean
     /// The serializer could not produce the requested output.
     case serializationFailed
     /// The destination is too small. The associated count gives the required bytes.

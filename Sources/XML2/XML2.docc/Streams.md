@@ -154,3 +154,21 @@ iterator. Stop iteration early to skip the remainder without validating it.
 ## See Also
 
 - <doc:ReadingBooks>
+
+## Scope opening and closing tags
+
+```swift
+import XML2
+
+var writer = try XMLWriter()
+try writer.element("library") { writer in
+    try writer.writeAttribute("id", value: "1")
+    try writer.element("book", text: "Swift & XML")
+}
+let bytes = try writer.finish()
+```
+
+The closure closes its element automatically. Balance manual calls to
+`startElement` and `endElement` inside the closure. When the closure throws,
+the writer closes any remaining tags in that scope if the output is still
+writable. Bytes already written remain in the output.

@@ -23,6 +23,7 @@ public struct XMLWriter: ~Copyable {
     private var acceptingAttributes = false
     private var started = false
     private var closed = false
+    private var scopedDepth = 0
 
     /// Starts an XML document with buffered output or a streaming sink.
     ///
@@ -190,9 +191,52 @@ public struct XMLWriter: ~Copyable {
         try drainIfNeeded()
     }
 
-    /// Closes the innermost open element.
+    /// Writes a complete element containing escaped character data.
+    ///
+    /// - Parameters:
+    ///   - name: The local name without a namespace prefix.
+    ///   - text: Literal text to escape when writing the element.
+    ///   - namespace: The namespace binding for this element.
+    public mutating func element(_ name: String, text: String, namespace: XMLNamespace? = nil) throws(XMLError) {
+        try validateContent(text)
+        try startElement(name, namespace: namespace)
+        try writeText(text)
+        try endElement()
+    }
+
+    /// Closes the element on exit, including when the body throws. Output cannot be rolled back.
+    /// Manually opened descendants must be balanced before the body returns.
+    ///
+    /// - Parameters:
+    ///   - name: The local name without a namespace prefix.
+    ///   - namespace: The namespace binding for this element.
+    ///   - body: Writes attributes and content inside the managed element.
+    public mutating func element(
+        _ name: String,
+        namespace: XMLNamespace? = nil,
+        _ body: (inout XMLWriter) throws -> Void
+    ) throws {
+        try startElement(name, namespace: namespace)
+        let previous = scopedDepth
+        let depth = stack.count
+        scopedDepth = depth
+        do {
+            try body(&self)
+            guard stack.count == depth else { throw XMLError.invalidStreamState }
+        } catch {
+            scopedDepth = previous
+            while !closed, stack.count >= depth {
+                try endElement()
+            }
+            throw error
+        }
+        scopedDepth = previous
+        try endElement()
+    }
+
+    /// Closes the innermost manually opened element.
     public mutating func endElement() throws(XMLError) {
-        guard !closed, !stack.isEmpty else { throw .invalidStreamState }
+        guard !closed, stack.count > scopedDepth else { throw .invalidStreamState }
         try check(xmlTextWriterEndElement(writer))
         stack.removeLast()
         acceptingAttributes = false

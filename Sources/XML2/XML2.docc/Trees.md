@@ -32,6 +32,27 @@ and arrays of query results do not update automatically.
 
 ## Navigating the DOM
 
+Use `[child:]` for the first immediate match or `children(named:)` for all
+matches in document order. Both lookups match unqualified elements by default.
+For a prefixed or default namespace, pass its URI with the local name.
+
+```swift
+import XML2
+
+let library = try XMLDocument("""
+    <library xmlns:m="urn:meta">
+      <book id="42"><m:title>Swift</m:title></book>
+      <book id="43"><m:title>XML</m:title></book>
+    </library>
+    """)
+if let root = library.root {
+    let first = root[child: "book"]
+    let title = first?[child: "title", namespaceURI: "urn:meta"]?.text
+    let ids = root.children(named: "book").compactMap { $0[attribute: "id"] }
+    precondition(title == "Swift" && ids == ["42", "43"])
+}
+```
+
 `children` returns elements only. Use `childNodes` on a document, element or node
 to preserve mixed content in document order. Nodes expose `parent` (an element),
 `previousSibling`, `nextSibling` and an optional `element` view.
@@ -134,3 +155,48 @@ if let root = doc.root {
 ## See Also
 
 - <doc:ReadingBooks>
+
+## Find and edit content
+
+Use `firstDescendant(named:)` to stop at the first match or `descendants(named:)`
+to collect every match. A document search includes its root. An element search
+starts below that element. For lazy filtering, use `descendantElements.named(_:)`.
+HTML tag names follow the spelling stored by the parser, typically lowercase.
+Class tokens and IDs are case-sensitive.
+
+```swift
+import XML2
+
+let page = try XMLDocument("""
+    <main id="catalog"><p class="card featured">Swift <b>6</b></p></main>
+    """, format: .html)
+if let catalog = page.descendantElements.first(withID: "catalog") {
+    for card in catalog.descendantElements.withClass("card") {
+        precondition(card.ownText == "Swift " && card.text == "Swift 6")
+        print(try card.serializedString())
+    }
+}
+```
+
+Use a closure to build nested content. The child is attached before the
+closure runs, so edits survive a thrown error. The text overload validates
+the complete child before attaching it.
+
+```swift
+import XML2
+
+let document = try XMLDocument(root: "library")
+if let library = document.root {
+    let book = try library.appendElement("book") { book in
+        try book.appendElement("price", text: "12.5", attributes: ["id": "42"])
+    }
+    let id = book[child: "price"]?.attribute("id", as: Int.self)
+    let price = book.childValue("price", as: Double.self)
+    precondition(id == 42 && price == 12.5)
+}
+print(try document.xmlString(options: [.prettyPrinted]))
+```
+
+Typed reads use the Swift type's literal parser. Missing and malformed values
+both return nil. For example, Bool accepts `true` and `false`. To test the
+presence of an HTML Boolean attribute, check its attribute subscript for nil.
