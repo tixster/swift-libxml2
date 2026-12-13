@@ -1,0 +1,4 @@
+<?xml version="1.0"?>
+<!--before-->
+<r xmlns:z="urn:z" z:x="1" b="two" a="&#x9;"><empty/><![CDATA[<3 & >]]></r>
+<!--after-->

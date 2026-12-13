@@ -1,0 +1,67 @@
+import CLibXML2
+
+/// A noncopyable document handle. Elements can outlive the handle.
+public struct XMLDocument: ~Copyable {
+    /// The document and its elements share the lifetime of a single libxml2 tree.
+    final class Tree {
+        let pointer: xmlDocPtr
+
+        init(_ pointer: xmlDocPtr) {
+            self.pointer = pointer
+        }
+
+        // All active traversal cursors stop before following links changed by an edit.
+        private(set) var revision: UInt = 0
+
+        // Only roots of detached subtrees belong here. Their descendants are
+        // freed recursively. Keep the document dictionary alive until the end.
+        private var detached: Set<xmlNodePtr> = []
+
+        func retainDetached(_ node: xmlNodePtr) {
+            revision &+= 1
+            detached.insert(node)
+        }
+
+        func didAttach(_ node: xmlNodePtr) {
+            revision &+= 1
+            detached.remove(node)
+        }
+
+        deinit {
+            for node in detached { xmlFreeNode(node) }
+            xmlFreeDoc(pointer)
+        }
+    }
+
+    /// The syntax used for parsing and serialization.
+    public enum Format: Sendable {
+        /// XML syntax with well-formedness checks.
+        case xml
+        /// HTML syntax with libxml2 recovery rules.
+        case html
+    }
+
+    let tree: Tree
+    /// The syntax associated with this tree.
+    public let format: Format
+
+    /// Create an XML 1.0 document with a single root element.
+    ///
+    /// - Parameters:
+    ///   - name: The local name without a namespace prefix.
+    ///   - namespace: The namespace binding for the new name.
+    public init(root name: String, namespace: XMLNamespace? = nil) throws(XMLError) {
+        _ = LibXMLRuntime.initialized
+        guard let document = xmlNewDoc("1.0") else { throw .allocationFailed }
+        let tree = Tree(document)
+        let root = try tree.makeElement(name, namespace: namespace, parent: nil)
+        xmlDocSetRootElement(document, root)
+        self.tree = tree
+        self.format = .xml
+    }
+
+    /// The document element, or nil if no element exists.
+    public var root: XMLElement? {
+        xmlDocGetRootElement(tree.pointer).map { XMLElement(tree: tree, pointer: $0) }
+    }
+}

@@ -1,0 +1,80 @@
+name: XML2
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '21 2 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-22.04, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: swift-actions/setup-swift@v3
+        with:
+          swift-version: '6.4.3'
+      - name: Install system headers
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxml2-dev pkg-config
+          pkg-config --modversion libxml-2.0
+      - name: Debug
+        run: |
+          swift --version
+          swift test
+      - name: Release and randomized XML round trips
+        env:
+          XML2_SEED: ${{ github.run_id }}
+          XML2_CASES: ${{ github.event_name == 'schedule' && '100000' || '1000' }}
+        run: |
+          echo "XML2_SEED=$XML2_SEED XML2_CASES=$XML2_CASES"
+          swift test -c release
+      - name: Benchmark
+        run: swift run --package-path Benchmarks -c release XML2Benchmarks
+      - name: Apple SDK compatibility
+        if: runner.os == 'macOS'
+        run: Scripts/check-apple.sh
+      - name: Build DocC and run the guide
+        if: runner.os == 'macOS'
+        run: Scripts/docs.sh
+      - name: Address Sanitizer
+        if: runner.os == 'macOS'
+        run: swift test --sanitize address
+      - name: Thread Sanitizer
+        if: runner.os == 'macOS'
+        run: swift test --sanitize thread
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - uses: tryswift/setup-swift@v1
+        with:
+          swift-version: '6.4.3'
+          windows-minimal: true
+      - name: Build and test against vcpkg
+        shell: pwsh
+        run: |
+          . ./Scripts/windows.ps1 -Install
+          swift --version
+          swift test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          swift test -c release

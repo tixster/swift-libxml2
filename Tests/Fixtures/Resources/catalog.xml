@@ -1,0 +1,5 @@
+<catalog xmlns="urn:oasis:names:tc:entity:xmlns:xml:catalog">
+  <uri name="urn:book" uri="chapter.xml"/>
+  <public publicId="-//Example//Book//EN" uri="chapter.xml"/>
+  <system systemId="https://example.invalid/note" uri="note.txt"/>
+</catalog>

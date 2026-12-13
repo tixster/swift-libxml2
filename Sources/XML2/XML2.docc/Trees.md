@@ -1,0 +1,116 @@
+# Build and edit a tree
+
+Create namespaced elements and edit mixed content while keeping ``XMLNode`` handles valid.
+
+## Building XML
+
+```swift
+import XML2
+
+let document = try XMLDocument(root: "books", namespace: .init(uri: "urn:books"))
+if let root = document.root {
+    let book = try root.appendElement("book")
+    try book.setAttribute("id", value: "42")
+    try book.setAttribute("lang", value: "en", namespace: .init(prefix: "m", uri: "urn:meta"))
+    try book.appendText("Swift & XML")
+    try book.appendComment("example")
+    try book.appendCDATA("<sample/>")
+}
+let xml = try document.serialized()
+```
+
+Supply local names and literal values. The serializer escapes text and attributes.
+New elements inherit the default namespace when one is in scope. Namespaced
+attributes require a prefix. A new element can shadow a prefix, but setting an
+attribute with a conflicting prefix throws. Comments containing `--` or ending
+in `-`, CDATA containing `]]>`, and illegal XML 1.0 characters are rejected.
+
+Elements share the live tree. Updates are visible through previously acquired
+handles. Adjacent text additions can return the same node. Attribute snapshots
+and arrays of query results do not update automatically.
+
+## Navigating the DOM
+
+`children` returns elements only. Use `childNodes` on a document, element or node
+to preserve mixed content in document order. Nodes expose `parent` (an element),
+`previousSibling`, `nextSibling` and an optional `element` view.
+
+```swift
+import XML2
+
+let document = try XMLDocument("""
+    <p xmlns:x="urn:example" x:id="7">Hello <b>Swift</b>!</p>
+    """)
+if let root = document.root {
+    print(root[attribute: "id", namespaceURI: "urn:example"] ?? "")
+    for node in root.childNodes {
+        print(node.kind, node.text)
+    }
+}
+```
+
+`attributes` contains snapshots of explicit attributes. `namespaceDeclarations`
+lists bindings declared on the current element. The default namespace does not
+apply to unprefixed attributes. DTDs and entity references are leaves during traversal.
+
+## Lazy traversal
+
+Use `childNodeSequence` for direct children of any kind or `childElements`
+for just the immediate elements. Both support `first` and `isEmpty`.
+For a depth-first walk, use `descendantNodes` or `descendantElements`.
+
+```swift
+for element in document.descendantElements where element.name == "b" {
+    print(element.text)
+}
+```
+
+A document walk includes the root element. A walk starting at an element
+excludes that element. Iterators follow tree links with constant auxiliary
+storage and retain the tree after the document goes out of scope.
+Appending, moving, replacing or removing nodes anywhere in the same tree
+ends active iterations. A fresh iterator sees the updated tree. Use the
+`children` or `childNodes` arrays to keep a list of handles while editing.
+
+## Editing subtrees
+
+```swift
+import XML2
+
+let document = try XMLDocument("<r><item/><archive/></r>")
+if let root = document.root, let item = root.children.first, let archive = root.children.last {
+    let moved = try item.node.move(to: archive)
+    let duplicate = try moved.copy(to: root)
+    let label = try archive.appendComment("archived")
+    try duplicate.replace(withCopyOf: label)
+    try label.remove()
+}
+```
+
+- `remove()` detaches the subtree. Repeated removal is safe. Detached nodes
+  remain allocated until reattached or the shared tree is released.
+- `copy(to:)` appends a deep copy. `replace(withCopyOf:)` installs a deep copy
+  at the original position and detaches the old subtree.
+- `move(to:)` preserves node identity within a document except when text merges.
+  Across documents it copies first and detaches the original. Use the returned
+  node for subsequent edits in the destination.
+- Cycles, DTD edits and removing or moving a document root are rejected. A root
+  can be replaced by an element. Copying or moving between documents rejects
+  subtrees containing entity references that depend on the source DTD.
+
+## Ownership
+
+`XMLDocument` is noncopyable. Use `borrowing XMLDocument` for read-only function
+parameters and `consuming XMLDocument` to transfer ownership. Elements are copyable
+and retain the shared C tree, so XPath results remain valid after the document goes
+out of scope. The last reference releases the tree.
+Keep documents, elements, DOM iterators, parser cursors and native schema
+handles within one concurrency domain. Noncopyable ownership alone cannot
+exclude aliases held by live DOM nodes. Transfer owned values such as
+`XMLEvent`, `XMLAttribute`, `XMLDiagnostic` and serialized Data between tasks.
+`XMLAsyncEvents` is Sendable when its upstream sequence is Sendable. Each
+iterator owns mutable state and should be advanced by one task at a time.
+
+## See Also
+
+- <doc:ReadingBooks>
