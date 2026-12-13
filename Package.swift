@@ -27,7 +27,12 @@ let settings: [SwiftSetting] = [
         pkgConfig: "libxml-2.0",
         providers: [.apt(["libxml2-dev", "pkg-config"])]
     )
-    let xmlLinkerSettings: [LinkerSetting] = [.linkedLibrary("xml2")]
+    #if os(macOS)
+        // On case-insensitive volumes, -lxml2 can resolve to SwiftPM's own libXML2.a.
+        let xmlLinkerSettings: [LinkerSetting] = [.linkedLibrary("xml2.2")]
+    #else
+        let xmlLinkerSettings: [LinkerSetting] = [.linkedLibrary("xml2")]
+    #endif
 #endif
 
 let package = Package(

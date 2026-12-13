@@ -1,7 +1,7 @@
 # swift-libxml2
 
 [![CI](https://github.com/tixster/swift-libxml2/actions/workflows/ci.yml/badge.svg)](https://github.com/tixster/swift-libxml2/actions/workflows/ci.yml)
-[![Documentation](https://github.com/tixster/swift-libxml2/actions/workflows/docs.yml/badge.svg)](https://tixster.github.io/swift-libxml2/documentation/xml2/)
+[![Documentation](https://github.com/tixster/swift-libxml2/actions/workflows/docs.yml/badge.svg)](https://tixster.github.io/swift-libxml2/)
 [![Swift 6.4+](https://img.shields.io/badge/Swift-6.4%2B-F05138?logo=swift&logoColor=white)](https://swift.org)
 [![Platforms](https://img.shields.io/badge/Platforms-Apple%20%7C%20Linux%20%7C%20Windows%20%28experimental%29-blue)](#installation)
 [![SPM](https://img.shields.io/badge/SPM-compatible-brightgreen)](Package.swift)
@@ -10,7 +10,7 @@ A Swift 6.4 wrapper around [libxml2](https://gnome.pages.gitlab.gnome.org/libxml
 Use the `XML2` module to parse XML and HTML, edit a document tree, query it with
 XPath, validate a schema or process an XML stream one event at a time.
 
-[API reference](https://tixster.github.io/swift-libxml2/documentation/xml2/) · [Guides](Sources/XML2/XML2.docc/XML2.md) · [Development checks](DEVELOPMENT.md)
+[API reference](https://tixster.github.io/swift-libxml2/) · [Development checks](DEVELOPMENT.md)
 
 ## Installation
 
@@ -112,5 +112,5 @@ Scripts/docs.sh
 ```
 
 The documentation script builds DocC, checks public symbols and parameters,
-and runs the quick-start example. See [DEVELOPMENT.md](DEVELOPMENT.md) for
+and runs the Swift examples from every guide. See [DEVELOPMENT.md](DEVELOPMENT.md) for
 benchmarks, randomized tests and platform checks.

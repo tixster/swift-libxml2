@@ -25,6 +25,7 @@ if #available(anyAppleOS 27.0, *) {
     }
 }
 let bytes = try writer.finish()
+print(String(decoding: bytes, as: UTF8.self))
 ```
 
 Swift 6.4 supports throwing iteration through `Iterable` on Linux and Apple OS
@@ -51,6 +52,60 @@ pass a throwing `write:` closure to the writer initializer. Consume or copy its
 empty Data. Without a sink it returns the complete document. Memory usage
 depends on the nesting depth and the largest individual write.
 
+## Resume after a break
+
+All views share a cursor. The results view emits at most one failure.
+
+```swift
+import XML2
+
+var reader = try XMLReader("<r><item/>end</r>")
+for result in reader.results {
+    if case .startElement(let name, _, _) = try result.get(),
+        name.localName == "item" { break }
+}
+if case .endElement(let name)? = try reader.next() {
+    print(name.localName) // item
+}
+```
+## Read two bytes at a time
+
+Return zero only at EOF. Never call the reader recursively from its input callback.
+
+```swift
+import XML2
+
+var input = "<r>🦊</r>".utf8.makeIterator()
+let reader = try XMLReader { buffer in
+    var count = 0
+    while count < min(2, buffer.count), let byte = input.next() {
+        buffer[count] = byte
+        count += 1
+    }
+    return count
+}
+for result in reader.results {
+    if case .text(let text) = try result.get() { print(text) }
+}
+```
+## Write directly to a sink
+
+Consume the borrowed bytes inside the callback. With a sink, `finish()` returns empty Data.
+
+```swift
+import XML2
+
+var output: [UInt8] = []
+var writer = try XMLWriter(write: { bytes in
+    for i in bytes.indices { output.append(bytes[i]) }
+})
+try writer.startElement("book")
+try writer.writeAttribute("id", value: "7")
+try writer.writeText("A & B")
+try writer.endElement()
+try writer.finish()
+print(String(decoding: output, as: UTF8.self)) // Contains A &amp; B
+```
 ## SAX2 and incremental parsing
 
 ```swift
@@ -74,17 +129,20 @@ errors become `XMLError.streamIO`.
 ## Async input
 
 ```swift
-#if canImport(FoundationEssentials)
-    import FoundationEssentials
-#else
-    import Foundation
-#endif
 import XML2
+#if canImport(FoundationEssentials)
+import FoundationEssentials
+#else
+import Foundation
+#endif
 
-func read<S: AsyncSequence>(_ chunks: S) async throws where S.Element == Data {
-    for try await event in XMLAsyncEvents(chunks) {
-        if case let .startElement(name, _, _) = event { print(name.localName) }
-    }
+let chunks = AsyncStream<Data> { stream in
+    stream.yield(Data("<r>".utf8))
+    stream.yield(Data("Swift</r>".utf8))
+    stream.finish()
+}
+for try await event in XMLAsyncEvents(chunks) {
+    if case .text(let value) = event { print(value) } // Swift
 }
 ```
 

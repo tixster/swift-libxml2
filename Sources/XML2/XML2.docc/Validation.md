@@ -44,6 +44,42 @@ Only the entry URL is restricted to a file. Native libxml2 loaders resolve the
 dependency graph, which may reference other paths or remote resources. Use this
 initializer only when all referenced schemas are trusted.
 
+## Validate an embedded DTD
+
+Only internal subsets are accepted by `validateDTD()`.
+
+```swift
+import XML2
+
+let doc = try XMLDocument("<!DOCTYPE book [<!ELEMENT book EMPTY>]><book/>")
+print(try doc.validateDTD().isValid) // true
+```
+## Reuse a standalone DTD
+
+```swift
+import XML2
+
+let schema = try XMLSchema("<!ELEMENT book EMPTY>", kind: .dtd)
+for xml in ["<book/>", "<book>text</book>"] {
+    let doc = try XMLDocument(xml)
+    print(try doc.validate(against: schema).isValid) // true, then false
+}
+```
+## Require a title with Relax NG
+
+For schemas with dependencies, see <doc:Resources>.
+
+```swift
+import XML2
+
+let schema = try XMLSchema("""
+    <element xmlns="http://relaxng.org/ns/structure/1.0" name="book">
+        <element name="title"><text/></element>
+    </element>
+    """, kind: .relaxNG)
+let doc = try XMLDocument("<book/>")
+print(try doc.validate(against: schema).isValid) // false
+```
 ## Optional validation modules
 
 Check ``XMLFeature/isAvailable`` on `XMLFeature.schematron` before compiling a
@@ -51,6 +87,26 @@ Schematron schema. If the library omits this module, a well-formed schema
 throws `XMLError.unavailableFeature(.schematron)`. The other validators
 remain usable. For scoped dependency loading, see <doc:Resources>.
 
+## Check a business rule with Schematron
+
+Check availability before compiling the rules.
+
+```swift
+import XML2
+
+if XMLFeature.schematron.isAvailable {
+    let schema = try XMLSchema("""
+        <schema xmlns="http://purl.oclc.org/dsdl/schematron">
+            <pattern id="books"><rule context="book">
+                <assert test="@id">Missing book identifier</assert>
+            </rule></pattern>
+        </schema>
+        """, kind: .schematron)
+    let doc = try XMLDocument("<book/>")
+    let report = try doc.validate(against: schema)
+    print(report.diagnostics.map(\.message))
+}
+```
 ## See Also
 
 - <doc:ReadingBooks>

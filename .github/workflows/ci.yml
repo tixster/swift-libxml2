@@ -73,6 +73,8 @@ jobs:
       - name: Build and test against vcpkg
         shell: pwsh
         run: |
+          # MSVC sets VCPKG_ROOT to Visual Studio's manifest-only installation.
+          $env:VCPKG_ROOT = $env:VCPKG_INSTALLATION_ROOT ?? 'C:\vcpkg'
           . ./Scripts/windows.ps1 -Install
           swift --version
           swift test

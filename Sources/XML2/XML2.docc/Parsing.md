@@ -17,6 +17,7 @@ for book in books {
     print(book[attribute: "id"] ?? "", book.text)
 }
 let data = try document.serialized()
+print(data.count)
 ```
 
 The Swift 6.4 module selector disambiguates XMLDocument when Foundation is also imported.
@@ -34,6 +35,7 @@ let document = try XMLDocument(
 ) { diagnostic in
     print(diagnostic.severity, diagnostic.line, diagnostic.column, diagnostic.message)
 }
+print(document.root?.text ?? "") // example
 ```
 
 | Option | Format | Effect |
@@ -68,6 +70,28 @@ for article in try page.elements(matching: "//article") {
 ```
 
 HTML uses libxml2's recovery rules.
+
+## Read a borrowed UTF-8 buffer
+
+```swift
+import XML2
+
+let bytes = ContiguousArray("<title>Swift 🦊</title>".utf8)
+let doc = try XMLDocument(bytes: bytes.span, encoding: .utf8)
+print(doc.root?.text ?? "") // Swift 🦊
+```
+
+## Handle a malformed document
+
+```swift
+import XML2
+
+do {
+    _ = try XMLDocument("<book></library>")
+} catch XMLError.parse(let message, let line, let column) {
+    print(line, column, message)
+}
+```
 
 ## See Also
 

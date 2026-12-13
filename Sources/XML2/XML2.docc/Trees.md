@@ -17,6 +17,7 @@ if let root = document.root {
     try book.appendCDATA("<sample/>")
 }
 let xml = try document.serialized()
+print(String(decoding: xml, as: UTF8.self))
 ```
 
 Supply local names and literal values. The serializer escapes text and attributes.
@@ -60,6 +61,9 @@ for just the immediate elements. Both support `first` and `isEmpty`.
 For a depth-first walk, use `descendantNodes` or `descendantElements`.
 
 ```swift
+import XML2
+
+let document = try XMLDocument("<p>Hello <b>Swift</b></p>")
 for element in document.descendantElements where element.name == "b" {
     print(element.text)
 }
@@ -110,6 +114,22 @@ exclude aliases held by live DOM nodes. Transfer owned values such as
 `XMLEvent`, `XMLAttribute`, `XMLDiagnostic` and serialized Data between tasks.
 `XMLAsyncEvents` is Sendable when its upstream sequence is Sendable. Each
 iterator owns mutable state and should be advanced by one task at a time.
+
+## Remove selected children while keeping their handles
+
+```swift
+import XML2
+
+let doc = try XMLDocument("<r><old/><keep/><old/></r>")
+if let root = doc.root {
+    let original = root.children
+    for child in original where child.name == "old" {
+        try child.node.remove()
+    }
+    print(root.children.map(\.name)) // ["keep"]
+    print(original.count) // 3
+}
+```
 
 ## See Also
 

@@ -13,6 +13,8 @@ let bytes = try document.serialized(
     options: [.prettyPrinted, .omitDeclaration, .expandEmptyElements]
 )
 let fragment = try document.root?.children.first?.node.serialized()
+print(String(decoding: bytes, as: UTF8.self))
+print(fragment?.count ?? 0)
 ```
 
 Byte input and output accept `.utf8`, `.utf16`, `.isoLatin1` and `.ascii`.
@@ -43,9 +45,31 @@ a borrowed `Span<UInt8>` into the temporary serializer buffer. It can return
 a noncopyable result. The span cannot outlive the closure.
 
 ```swift
+import XML2
+
+let document = try XMLDocument("<r/>")
 let reparsed = try document.withSerializedBytes { bytes throws(XMLError) in
     try XMLDocument(bytes: bytes)
 }
+print(reparsed.root?.name ?? "") // r
+```
+
+## Retry with the required capacity
+
+```swift
+import XML2
+
+let doc = try XMLDocument("<book>Swift</book>")
+var storage = ContiguousArray<UInt8>(repeating: 0, count: 4)
+do {
+    var output = storage.mutableSpan
+    try doc.serialize(into: &output)
+} catch XMLError.insufficientCapacity(let required) {
+    storage = ContiguousArray(repeating: 0, count: required)
+    var output = storage.mutableSpan
+    try doc.serialize(into: &output)
+}
+print(String(decoding: storage, as: UTF8.self))
 ```
 
 ## See Also

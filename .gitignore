@@ -8,4 +8,4 @@ DerivedData/
 .netrc
 /Benchmarks/.build/
 /Benchmarks/.swiftpm/
-/_site/
+.serena

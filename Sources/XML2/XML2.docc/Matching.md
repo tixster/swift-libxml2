@@ -15,6 +15,7 @@ let title = try XMLRegularExpression("[A-Z][a-z]+")
 if let book = doc.root?.children.first, try books.matches(book) {
     print(try title.matches("Swift"))
 }
+print(bytes.count, nodes.count)
 ```
 
 Canonicalization returns UTF-8 Data for the current XML tree. Choose
@@ -28,9 +29,13 @@ selecting a subtree. An empty set produces empty Data. Scalar XPath results
 throw `.expectedNodeSet`.
 
 ```swift
+import XML2
+
+let doc = try XMLDocument("<r><book id='1'>Swift</book></r>")
 let selected = try doc.canonicalized(
     selecting: "//book/descendant-or-self::node() | //book//@* | //book//namespace::*"
 )
+print(String(decoding: selected, as: UTF8.self))
 ```
 
 Pass XPointer expressions without a leading `#`. Use `xPointer(_:)` for node
@@ -47,6 +52,8 @@ compiled pattern. Pass every event in order. A match is reported on the
 opening tag. This stream matches element paths only.
 
 ```swift
+import XML2
+
 var stream = try XMLPattern("/items/book").stream()
 let reader = try XMLReader("<items><book/><book/></items>")
 for result in reader.results {
@@ -61,6 +68,8 @@ into a libxml2 regular expression. Each push supplies one complete token.
 An omitted token defines an epsilon transition.
 
 ```swift
+import XML2
+
 let grammar = try XMLAutomata(accepting: [2], transitions: [
     .init(from: 0, to: 1, token: "title"),
     .init(from: 1, to: 2, token: "chapter"),
@@ -70,11 +79,29 @@ var matcher = try grammar.makeMatcher()
 _ = try matcher.push("title")
 _ = try matcher.push("chapter")
 let accepted = try matcher.finish()
+print(accepted) // true
 ```
 
 Each matcher retains the compiled grammar independently. `.accepting` means
 the sequence could end here. `.incomplete` requires more input. After
 `.rejected`, call `finish()` to return false. A finished matcher cannot be reused.
+
+## Resolve an ID and inspect a range
+
+```swift
+import XML2
+
+let doc = try XMLDocument("<r><a xml:id='first'>One</a><b>Two</b></r>")
+if XMLFeature.xPointer.isAvailable {
+    let nodes = try doc.xPointer("first")
+    print(nodes.first?.element?.text ?? "") // One
+}
+if XMLFeature.xPointerRanges.isAvailable {
+    for range in try doc.xPointerRanges("xpointer(/r/a/range-to(/r/b))") {
+        print(range.start.name ?? "", range.end.name ?? "") // a b
+    }
+}
+```
 
 ## See Also
 

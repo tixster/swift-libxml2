@@ -70,6 +70,8 @@ for inherited XML Base and `XMLURI` for URI components, `resolving(_:)` and
 ## Editing local mappings and text entities
 
 ```swift
+import XML2
+
 var catalog = XMLCatalog()
 catalog[.uri("urn:book")] = try XMLURI("file:///books/book.xml")
 catalog[.systemID("urn:old")] = try XMLURI("urn:new")
@@ -78,6 +80,7 @@ catalog[.systemID("urn:old")] = nil
 var entities = XMLEntityDeclarations()
 entities["title"] = "Swift & XML"
 let book = try entities.document(root: "book", contentXML: "<title>&title;</title>")
+print(book.root?.text ?? "") // Swift & XML
 ```
 
 Catalog subscripts read and write local overrides. Use `resolve` for the
@@ -87,6 +90,27 @@ restores the original lookup. No changes are written to disk.
 Entity values are literal text. The `contentXML` argument is XML markup.
 Change or remove declarations before building the next document. Existing
 documents and their node handles keep their original values.
+
+## Resolve an inherited XML Base
+
+```swift
+import XML2
+
+let doc = try XMLDocument("<r xml:base='https://example.org/'><a xml:base='books/'/></r>")
+if let base = doc.root?.childElements.first?.baseURI {
+    let cover = try base.resolving("../images/cover.png")
+    print(cover.string) // https://example.org/images/cover.png
+}
+```
+
+## Read an entity declaration without loading its target
+
+```swift
+import XML2
+
+let doc = try XMLDocument("<!DOCTYPE book [<!ENTITY cover SYSTEM 'urn:cover'>]><book/>")
+print(doc.entity(named: "cover")?.systemID ?? "") // urn:cover
+```
 
 ## See Also
 

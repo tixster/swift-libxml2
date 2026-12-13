@@ -11,8 +11,8 @@ docc convert "$catalog" --additional-symbol-graph-dir "$(dirname "$graph")" \
 
 python3 Scripts/check-docs.py "$graph" .build/XML2.doccarchive/data/documentation/xml2
 
-# Compile the actual article example as an ordinary client, without library flags.
-example=.build/DocExample
+# Compile the article examples as an ordinary client, without library flags.
+example=.build/DocExamples
 mkdir -p "$example/Sources/Example"
 cat > "$example/Package.swift" <<'MANIFEST'
 // swift-tools-version: 6.4
@@ -24,7 +24,6 @@ let package = Package(
     targets: [.executableTarget(name: "Example", dependencies: [.product(name: "XML2", package: "XML2")])]
 )
 MANIFEST
-awk '/^```swift$/ { code=1; next } /^```$/ { code=0 } code' "$catalog/ReadingBooks.md" > "$example/Sources/Example/main.swift"
-output=$(swift run --package-path "$example" Example)
-echo "$output"
-test "$output" = "2 books"
+python3 Scripts/doc-examples.py "$catalog" "$example/Sources/Example"
+swift run --package-path "$example" Example | tee "$example/output.log"
+grep -qx "2 books" "$example/output.log"
