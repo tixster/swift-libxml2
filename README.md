@@ -7,15 +7,15 @@
 [![SPM](https://img.shields.io/badge/SPM-compatible-brightgreen)](Package.swift)
 
 A Swift 6 wrapper around [libxml2](https://gnome.pages.gitlab.gnome.org/libxml2/).
-Use the `XML2` module to parse XML and HTML, edit a document tree, query it with
-XPath, validate a schema or process an XML stream one event at a time.
+Use `XML2` to parse XML and HTML, find elements with CSS selectors or XPath,
+edit a document tree, validate a schema or process XML one event at a time.
 
 [API reference](https://tixster.github.io/swift-libxml2/) · [Development checks](DEVELOPMENT.md)
 
 ## Installation
 
-Add the package to `Package.swift` and link the `XML2` product. The examples
-track `main` until a versioned release is available.
+The examples use the API on `main`. Add the package to `Package.swift` and
+link the `XML2` product to your target.
 
 ```swift
 dependencies: [
@@ -38,17 +38,97 @@ dependencies: [
 
 ## Quick start
 
-Query a tree or count opening tags as the reader advances. Both examples
-use the same input so you can compare their results.
+### Read XML
+
+Use `[child:]` for the first direct child and `children(named:)` for all
+matching children. Both match unqualified names by default. Pass
+`namespaceURI:` for elements in a namespace.
+
+```swift
+import XML2
+
+let xml = """
+    <library>
+      <book id="42"><title>Swift &amp; XML</title><price>12.50</price></book>
+      <book id="43"><title>XPath</title><price>9.00</price></book>
+    </library>
+    """
+let document = try XMLDocument(xml, options: [.rejectDoctype])
+if let book = document.root?[child: "book"] {
+    let id = book.attribute("id", as: Int.self)
+    let price = book.childValue("price", as: Double.self)
+    precondition(id == 42 && price == 12.5)
+}
+
+let titles = try document.elements(matching: "/library/book/title").texts
+let total = try document.xpathNumber("sum(/library/book/price)")
+print(titles, total) // ["Swift & XML", "XPath"] 21.5
+```
+
+Typed reads return `nil` for missing or malformed values. XPath helpers
+such as `xpathNumber` throw if the expression returns a different type.
+
+### Select HTML and resolve links
+
+```swift
+import XML2
+
+let page = try XMLDocument(
+    html: """
+        <head><title>Books</title><base href="/catalog/"></head>
+        <body><article class="book">
+          <h2>Swift   &amp; XML</h2><a href="swift">Read</a>
+        </article></body>
+        """,
+    baseURI: XMLURI("https://example.org/books")
+)
+
+for book in try page.select("article.book") {
+    guard let title = try book.selectFirst("h2")?.normalizedText,
+          let link = try book.selectFirst("a[href]")?.resolvedURI(for: "href")
+    else { continue }
+    print(title, link) // Swift & XML https://example.org/catalog/swift
+}
+```
+
+Use `page.title`, `page.meta("description")`, `page.canonicalURL`, `page.links`
+and `page.images` for common page data. Resolving a link uses the first
+`<base href>` and the supplied page URI without fetching the resource.
+
+The [HTML guide](Sources/XML2/XML2.docc/HTML.md) lists the supported CSS
+subset, including tags, IDs, classes, attribute filters, descendant and
+child combinators, and groups. Unsupported syntax such as pseudo-classes
+throws `XMLError.invalidSelector`.
+
+### Build and edit XML
+
+```swift
+import XML2
+
+let library = try XMLDocument(root: "library")
+if let root = library.root {
+    let book = try root.appendElement("book") { book in
+        try book.setAttribute("id", value: "42")
+        try book.appendElement("title", text: "Swift & XML")
+    }
+    try book[child: "title"]?.setText("Swift & XPath")
+}
+print(try library.xmlString(options: [.prettyPrinted]))
+```
+
+Pass literal text to the editing methods. The serializer escapes it.
+For a fragment, use `innerXML()` or `innerHTML()` to get the contents,
+and `outerXML()` or `outerHTML()` to include the element itself.
+
+### Stream XML
+
+Count opening tags without building a tree. The reader visits nested
+elements at every depth.
 
 ```swift
 import XML2
 
 let xml = "<library><book>Swift</book><book>XML</book></library>"
-let document = try XMLDocument(xml, options: [.rejectDoctype])
-let books = try document.elements(matching: "/library/book")
-precondition(books.map(\.text) == ["Swift", "XML"])
-
 let reader = try XMLReader(xml)
 var count = 0
 for result in reader.results {
@@ -57,7 +137,7 @@ for result in reader.results {
         count += 1
     }
 }
-precondition(count == books.count)
+precondition(count == 2)
 print("\(count) books")
 ```
 
@@ -70,28 +150,15 @@ current position.
 | Guide | What you can do |
 | --- | --- |
 | [Parsing](Sources/XML2/XML2.docc/Parsing.md) | Read XML or HTML from String, Data or `Span<UInt8>`. Choose an encoding, recover malformed input and collect line and column diagnostics. |
-| [DOM](Sources/XML2/XML2.docc/Trees.md) | Build and edit namespaced trees, inspect attributes, text, comments and CDATA, traverse lazily, copy, move, replace or detach subtrees. |
+| [HTML and CSS selectors](Sources/XML2/XML2.docc/HTML.md) | Select elements, read metadata, resolve links, normalize text and edit classes. |
+| [DOM](Sources/XML2/XML2.docc/Trees.md) | Read typed values, navigate siblings and ancestors, traverse lazily, and copy, move, unwrap or detach subtrees. |
 | [XPath 1.0](Sources/XML2/XML2.docc/Queries.md) | Evaluate node sets and scalar results. Reuse compiled expressions and contexts with variables, prefix bindings and Swift functions. |
-| [Streaming](Sources/XML2/XML2.docc/Streams.md) | Pull events with XMLReader, feed SAX2 chunks to XMLPushParser, consume asynchronous Data or emit XML through XMLWriter and custom I/O. |
+| [Streaming](Sources/XML2/XML2.docc/Streams.md) | Pull events with XMLReader, feed SAX2 chunks to XMLPushParser, consume asynchronous Data or write nested elements with `XMLWriter.element` and custom I/O. |
 | [Serialization](Sources/XML2/XML2.docc/Output.md) | Format documents and fragments, select output encodings, fill a MutableSpan or borrow serialized bytes in a callback. |
 | [Validation](Sources/XML2/XML2.docc/Validation.md) | Validate against DTD, XML Schema, Relax NG and optional Schematron rules. Inspect structured diagnostics. |
 | [Canonical XML and XPointer](Sources/XML2/XML2.docc/Matching.md) | Canonicalize a document or XPath selection with C14N 1.0, exclusive 1.0 or 1.1. Resolve IDs, element paths and supported ranges. |
 | [Matching](Sources/XML2/XML2.docc/Matching.md#streaming-patterns-and-token-grammars) | Match paths in a tree or stream, test XML Schema regular expressions and run token automata. |
 | [Resources](Sources/XML2/XML2.docc/Resources.md) | Resolve URIs and XML Base, expand XInclude, map catalog identifiers, declare entities and control file or custom resource loading. |
-
-## Building XML
-
-```swift
-import XML2
-
-let library = try XMLDocument(root: "library")
-if let book = try library.root?.appendElement("book") {
-    try book.setAttribute("id", value: "42")
-    try book.appendText("Swift & XML")
-}
-let bytes = try library.serialized(options: [.prettyPrinted])
-print(String(decoding: bytes, as: UTF8.self))
-```
 
 ## Ownership and external resources
 
