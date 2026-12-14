@@ -55,7 +55,7 @@ extension XMLDocument {
                     let copy = try declaration.node.copy(to: root)
                     xmlUnlinkNode(copy.pointer)
                     guard xmlAddPrevSibling(include.pointer, copy.pointer) != nil else {
-                        tree.retainDetached(copy.pointer)
+                        tree.didDetach(copy.pointer)
                         throw .allocationFailed
                     }
                 }

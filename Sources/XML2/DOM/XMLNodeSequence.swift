@@ -20,7 +20,8 @@ public struct XMLNodeSequence: Sequence {
         let first: xmlNodePtr?
         if let parent {
             // Entity references and DTDs can link to declarations outside the subtree.
-            first = parent.pointee.type == XML_ELEMENT_NODE ? parent.pointee.children : nil
+            let type = parent.pointee.type
+            first = type == XML_ELEMENT_NODE || type == XML_DOCUMENT_FRAG_NODE ? parent.pointee.children : nil
         } else {
             first = tree.pointer.pointee.children
         }

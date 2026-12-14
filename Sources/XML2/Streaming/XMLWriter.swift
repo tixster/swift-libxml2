@@ -14,10 +14,10 @@ public struct XMLWriter: ~Copyable {
     private let writer: xmlTextWriterPtr
     private let buffer: xmlBufferPtr
     private let sink: Output?
-    private var stack: [(name: XMLName, bindings: [String: String])] = []
+    private var stack: [(name: XMLName, bindings: [[UInt8]: String])] = []
     private struct AttributeKey: Hashable {
-        let local: String
-        let uri: String?
+        let local: [UInt8]
+        let uri: [UInt8]?
     }
     private var attributes: Set<AttributeKey> = []
     private var acceptingAttributes = false
@@ -73,8 +73,9 @@ public struct XMLWriter: ~Copyable {
 
     private func binding(for prefix: String) -> String? {
         if prefix == "xml" { return "http://www.w3.org/XML/1998/namespace" }
+        let key = Array(prefix.utf8)
         for frame in stack.reversed() {
-            if let uri = frame.bindings[prefix] { return uri }
+            if let uri = frame.bindings[key] { return uri }
         }
         return nil
     }
@@ -82,19 +83,20 @@ public struct XMLWriter: ~Copyable {
     private mutating func begin(_ name: XMLName, declarations: [XMLNamespace]) throws(XMLError) {
         guard !closed, !started || !stack.isEmpty else { throw .invalidStreamState }
         try validateName(name.localName)
-        var bindings: [String: String] = [:]
+        var bindings: [[UInt8]: String] = [:]
         for ns in declarations {
             if ns.prefix != nil || !ns.uri.isEmpty { try ns.validate() }
-            guard bindings.updateValue(ns.uri, forKey: ns.prefix ?? "") == nil else {
+            guard bindings.updateValue(ns.uri, forKey: Array((ns.prefix ?? "").utf8)) == nil else {
                 throw .invalidNamespace(ns.uri)
             }
         }
         if let prefix = name.prefix {
             try validateName(prefix)
-            guard let uri = name.namespaceURI, (bindings[prefix] ?? binding(for: prefix)) == uri else {
+            let bound = bindings[Array(prefix.utf8)] ?? binding(for: prefix)
+            guard let uri = name.namespaceURI, bound?.utf8.elementsEqual(uri.utf8) == true else {
                 throw .invalidNamespace(prefix)
             }
-        } else if let uri = name.namespaceURI, (bindings[""] ?? binding(for: "")) != uri {
+        } else if let uri = name.namespaceURI, (bindings[[]] ?? binding(for: ""))?.utf8.elementsEqual(uri.utf8) != true {
             throw .invalidNamespace(uri)
         }
         let qualified = name.prefix.map { $0 + ":" + name.localName } ?? name.localName
@@ -124,17 +126,17 @@ public struct XMLWriter: ~Copyable {
         guard !closed, acceptingAttributes else { throw .invalidStreamState }
         try validateName(name)
         try validateContent(value)
-        let key = AttributeKey(local: name, uri: namespace?.uri)
+        let key = AttributeKey(local: Array(name.utf8), uri: namespace.map { Array($0.uri.utf8) })
         guard !attributes.contains(key) else { throw .invalidName(name) }
         var qualified = name
         if let namespace {
             try namespace.validate()
             guard let prefix = namespace.prefix else { throw .invalidNamespace(namespace.uri) }
             if let bound = binding(for: prefix) {
-                guard bound == namespace.uri else { throw .invalidNamespace(namespace.uri) }
+                guard bound.utf8.elementsEqual(namespace.uri.utf8) else { throw .invalidNamespace(namespace.uri) }
             } else if prefix != "xml" {
                 try check(xmlTextWriterWriteAttribute(writer, "xmlns:" + prefix, namespace.uri))
-                stack[stack.count - 1].bindings[prefix] = namespace.uri
+                stack[stack.count - 1].bindings[Array(prefix.utf8)] = namespace.uri
             }
             qualified = prefix + ":" + name
         } else if name == "xmlns" {
@@ -166,7 +168,11 @@ public struct XMLWriter: ~Copyable {
             }
             return
         case .endElement(let name):
-            guard stack.last?.name == name else { throw .invalidStreamState }
+            guard let opening = stack.last?.name,
+                opening.localName.utf8.elementsEqual(name.localName.utf8),
+                opening.prefix.map({ Array($0.utf8) }) == name.prefix.map({ Array($0.utf8) }),
+                opening.namespaceURI.map({ Array($0.utf8) }) == name.namespaceURI.map({ Array($0.utf8) })
+            else { throw .invalidStreamState }
             return try endElement()
         case .text(let text):
             guard !stack.isEmpty else { throw .invalidStreamState }
@@ -182,9 +188,7 @@ public struct XMLWriter: ~Copyable {
             guard !containsXMLDelimiter(text, "--"), text.utf8.last != 45 else { throw .invalidContent }
             try check(xmlTextWriterWriteComment(writer, text))
         case let .processingInstruction(target, data):
-            try validateName(target)
-            try validateContent(data)
-            guard target.lowercased() != "xml", !containsXMLDelimiter(data, "?>") else { throw .invalidContent }
+            try validateProcessingInstruction(target, data: data)
             try check(xmlTextWriterWritePI(writer, target, data))
         }
         acceptingAttributes = false

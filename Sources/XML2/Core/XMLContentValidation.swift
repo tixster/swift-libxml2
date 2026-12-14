@@ -35,10 +35,16 @@ extension XMLNamespace {
     func resolve(on node: xmlNodePtr, scope: xmlNodePtr?, allowShadowing: Bool) throws(XMLError) -> xmlNsPtr {
         try validate()
         if let binding = xmlSearchNs(node.pointee.doc, scope ?? node, prefix) {
-            if let href = binding.pointee.href, String(cString: href) == uri { return binding }
+            if let href = binding.pointee.href, String(cString: href).utf8.elementsEqual(uri.utf8) { return binding }
             guard allowShadowing else { throw .invalidNamespace(uri) }
         }
         guard let binding = xmlNewNs(node, uri, prefix) else { throw .allocationFailed }
         return binding
     }
+}
+
+func validateProcessingInstruction(_ target: String, data: String) throws(XMLError) {
+    try validateName(target)
+    try validateContent(data)
+    guard target.lowercased() != "xml", !containsXMLDelimiter(data, "?>") else { throw .invalidContent }
 }

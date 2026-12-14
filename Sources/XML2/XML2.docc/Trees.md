@@ -30,7 +30,69 @@ Elements share the live tree. Updates are visible through previously acquired
 handles. Adjacent text additions can return the same node. Attribute snapshots
 and arrays of query results do not update automatically.
 
+## Copying and inserting subtrees
+
+Use `element.clone()` or `node.clone()` for a detached copy owned by the
+same document. Passing `deep: false` keeps an element's attributes and
+namespaces but omits its children. Use `try element.asDocument()` for a
+separate XML document. References that require the original DTD are rejected.
+
+```swift
+import XML2
+
+let list = try XMLDocument(root: "list")
+let item = try list.root!.appendElement("item")
+let template = try item.clone(deep: false)
+try template.rename(to: "summary")
+let inserted = try item.insertBefore(template)
+try inserted.appendText("Overview")
+```
+
+Both `insertBefore(_:)` and `insertAfter(_:)` insert a deep copy beside a
+node with an element parent. Edit the returned handle to change the inserted
+content. Use `try item.copyAttributes(to: destination)` to copy only attributes.
+For diagnostics, `item.node.path` reflects the current tree and
+`item.node.lineNumber` reports the source line when available.
+
+Use `try item.copyAttribute("id", to: destination)` to copy one explicit
+attribute. It returns false when absent. Use `try item.copyChildren(to: destination)`
+to append the original sequence of text, elements, comments and other child
+nodes as independent copies. To create a processing instruction, call
+`try item.appendProcessingInstruction("style", data: "compact")`.
+
+## Reusing mixed content
+
+```swift
+import XML2
+
+let fragment = try XMLDocumentFragment()
+try fragment.appendText("Read ")
+let link = try fragment.appendElement("link")
+try link.appendText("more")
+let page = try XMLDocument(root: "page")
+try page.root?.appendChildren(fragment)
+```
+
+Fragments own their nodes. Both `appendChildren(fragment)` and
+`appendChildren(fragment.childNodes)` append deep copies in order.
+Use `try page.setRoot(link)` to install a copy as the new root. Existing
+handles to the old root remain usable.
+
+Use `setNamespace(_:)` to select a binding or pass nil to remove it.
+Conflicting local declarations are rejected. Changing the default preserves
+the previous default for descendants. To combine two adjacent text siblings,
+call `try first.mergeText(with: second)`. The second node is detached and
+its handle still reads the original text.
+
 ## Navigating the DOM
+
+`childElementCount` counts only immediate elements. `node.isBlank` identifies
+whitespace content. `language` and `preservesWhitespace` inherit the nearest
+`xml:lang` and `xml:space` settings. An unspecified whitespace policy returns nil.
+
+Use `namespaceDeclarations` for local declarations and `inScopeNamespaces`
+for visible explicit bindings after shadowing. Look up a binding using
+`namespace(forPrefix:)` or `namespace(forURI:)`. A nil prefix selects the default.
 
 Use `[child:]` for the first immediate match or `children(named:)` for all
 matches in document order. Both lookups match unqualified elements by default.

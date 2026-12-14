@@ -84,3 +84,33 @@ extension Sequence where Element == XMLElement {
         return compactMap { $0[attribute: name] }
     }
 }
+
+extension XMLNode {
+    /// Whether this is a text or CDATA node containing only XML whitespace.
+    public var isBlank: Bool {
+        withExtendedLifetime(tree) { xmlIsBlankNode(pointer) == 1 }
+    }
+}
+
+extension XMLElement {
+    /// The nearest xml:lang value, including an explicit empty reset.
+    public var language: String? {
+        withExtendedLifetime(tree) { OwnedXMLString(xmlNodeGetLang(pointer))?.string }
+    }
+
+    /// True for xml:space="preserve", false for "default", nil when unspecified.
+    public var preservesWhitespace: Bool? {
+        withExtendedLifetime(tree) {
+            switch xmlNodeGetSpacePreserve(pointer) {
+            case 1: true
+            case 0: false
+            default: nil
+            }
+        }
+    }
+
+    /// The number of immediate element children, excluding other node kinds.
+    public var childElementCount: Int {
+        withExtendedLifetime(tree) { Int(xmlChildElementCount(pointer)) }
+    }
+}

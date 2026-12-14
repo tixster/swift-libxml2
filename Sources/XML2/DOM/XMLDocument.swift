@@ -18,8 +18,15 @@ public struct XMLDocument: ~Copyable {
         // freed recursively. Keep the document dictionary alive until the end.
         private var detached: Set<xmlNodePtr> = []
 
-        func retainDetached(_ node: xmlNodePtr) {
+        // Descendants, including detached ones, may still reference an old binding.
+        var retiredNamespaces: [xmlNsPtr] = []
+
+        func didDetach(_ node: xmlNodePtr) {
             revision &+= 1
+            registerDetached(node)
+        }
+
+        func registerDetached(_ node: xmlNodePtr) {
             detached.insert(node)
         }
 
@@ -30,6 +37,7 @@ public struct XMLDocument: ~Copyable {
 
         deinit {
             for node in detached { xmlFreeNode(node) }
+            for binding in retiredNamespaces { xmlFreeNs(binding) }
             xmlFreeDoc(pointer)
         }
     }
@@ -61,7 +69,7 @@ public struct XMLDocument: ~Copyable {
         self.format = .xml
     }
 
-    private init(tree: Tree, format: Format) {
+    init(tree: Tree, format: Format) {
         self.tree = tree
         self.format = format
     }

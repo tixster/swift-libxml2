@@ -87,3 +87,40 @@ extension XMLAttribute {
         )
     }
 }
+
+extension XMLElement {
+    /// Effective explicit bindings, nearest first. An empty default declaration masks inherited defaults.
+    public var inScopeNamespaces: [XMLNamespace] {
+        var seen = Set<[UInt8]>()
+        var result: [XMLNamespace] = []
+        var current: XMLElement? = self
+        while let element = current {
+            for binding in element.namespaceDeclarations {
+                guard seen.insert(Array((binding.prefix ?? "").utf8)).inserted else { continue }
+                if !binding.uri.isEmpty { result.append(binding) }
+            }
+            current = element.parent
+        }
+        return result
+    }
+
+    /// Looks up an effective prefix binding. Pass nil for the default namespace.
+    ///
+    /// - Parameters:
+    ///   - prefix: The prefix to resolve, or nil for the default namespace.
+    public func namespace(forPrefix prefix: String?) -> XMLNamespace? {
+        guard prefix?.utf8.contains(0) != true, prefix != "" else { return nil }
+        defer { withExtendedLifetime(tree) {} }
+        guard let href = xmlSearchNs(tree.pointer, pointer, prefix)?.pointee.href, href.pointee != 0 else { return nil }
+        return XMLNamespace(prefix: prefix, uri: String(cString: href))
+    }
+
+    /// Returns the nearest visible binding for this URI, including the implicit xml prefix.
+    ///
+    /// - Parameters:
+    ///   - uri: The namespace URI to match.
+    public func namespace(forURI uri: String) -> XMLNamespace? {
+        if uri == "http://www.w3.org/XML/1998/namespace" { return namespace(forPrefix: "xml") }
+        return inScopeNamespaces.first { $0.uri.utf8.elementsEqual(uri.utf8) }
+    }
+}

@@ -128,8 +128,7 @@ extension XMLElement {
     ///   - text: The literal content without markup delimiters.
     @discardableResult
     public func appendText(_ text: String) throws(XMLError) -> XMLNode {
-        try validateContent(text)
-        return try append(xmlNewDocText(tree.pointer, text))
+        try node.appendLiteralText(text)
     }
 
     /// Appends literal character data and returns the created CDATA node.
@@ -175,8 +174,19 @@ extension XMLElement {
         guard xmlSetNsProp(pointer, binding, name, value) != nil else { throw .allocationFailed }
     }
 
-    /// Only pass fresh detached nodes. libxml2 may free a new text node when merging it.
     func append(_ child: xmlNodePtr?) throws(XMLError) -> XMLNode {
+        try node.appendFresh(child)
+    }
+}
+
+extension XMLNode {
+    func appendLiteralText(_ text: String) throws(XMLError) -> XMLNode {
+        try validateContent(text)
+        return try appendFresh(xmlNewDocText(tree.pointer, text))
+    }
+
+    /// Only pass fresh detached nodes. libxml2 may free a new text node when merging it.
+    func appendFresh(_ child: xmlNodePtr?) throws(XMLError) -> XMLNode {
         guard let child else { throw .allocationFailed }
         guard let added = xmlAddChild(pointer, child) else {
             xmlFreeNode(child)
@@ -184,5 +194,18 @@ extension XMLElement {
         }
         tree.didAttach(added)
         return XMLNode(tree: tree, pointer: added)
+    }
+}
+
+extension XMLElement {
+    /// Appends a processing instruction after validating its target and data.
+    ///
+    /// - Parameters:
+    ///   - target: The instruction target, excluding the reserved name xml.
+    ///   - data: The instruction data without the closing delimiter.
+    @discardableResult
+    public func appendProcessingInstruction(_ target: String, data: String = "") throws(XMLError) -> XMLNode {
+        try validateProcessingInstruction(target, data: data)
+        return try append(xmlNewDocPI(tree.pointer, target, data))
     }
 }
