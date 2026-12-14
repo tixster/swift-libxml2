@@ -166,6 +166,8 @@ try writer.element("library") { writer in
     try writer.element("book", text: "Swift & XML")
 }
 let bytes = try writer.finish()
+let document = try XMLDocument(data: bytes)
+precondition(document.root?[child: "book"]?.text == "Swift & XML")
 ```
 
 The closure closes its element automatically. Balance manual calls to

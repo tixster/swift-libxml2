@@ -48,23 +48,60 @@ extension XMLElement {
         attributes: [String: String] = [:],
         namespace: XMLNamespace? = nil
     ) throws(XMLError) -> XMLElement {
-        try validateContent(text)
+        try insertElement(name, text: text, attributes: attributes, namespace: namespace, prepend: false)
+    }
+
+    /// Inserts a new element before all existing content, including text.
+    ///
+    /// - Parameters:
+    ///   - name: The local element name.
+    ///   - text: Optional literal text.
+    ///   - attributes: Unqualified attributes.
+    ///   - namespace: The namespace binding, or nil to inherit the default.
+    @discardableResult
+    public func prependElement(
+        _ name: String,
+        text: String? = nil,
+        attributes: [String: String] = [:],
+        namespace: XMLNamespace? = nil
+    ) throws(XMLError) -> XMLElement {
+        try insertElement(name, text: text, attributes: attributes, namespace: namespace, prepend: true)
+    }
+
+    private func insertElement(
+        _ name: String,
+        text: String?,
+        attributes: [String: String],
+        namespace: XMLNamespace?,
+        prepend: Bool
+    ) throws(XMLError) -> XMLElement {
+        if let text { try validateContent(text) }
         let child = try tree.makeElement(name, namespace: namespace, parent: pointer)
         let element = XMLElement(tree: tree, pointer: child)
         do throws(XMLError) {
             for (key, value) in attributes.sorted(by: { $0.key < $1.key }) {
                 try element.setAttribute(key, value: value)
             }
-            guard let content = xmlNewDocText(tree.pointer, text) else { throw XMLError.allocationFailed }
-            guard xmlAddChild(child, content) != nil else {
-                xmlFreeNode(content)
-                throw XMLError.allocationFailed
+            if let text {
+                guard let content = xmlNewDocText(tree.pointer, text) else { throw XMLError.allocationFailed }
+                guard xmlAddChild(child, content) != nil else {
+                    xmlFreeNode(content)
+                    throw XMLError.allocationFailed
+                }
             }
         } catch {
             xmlFreeNode(child)
             throw error
         }
-        _ = try append(child)
+        if prepend, let first = pointer.pointee.children {
+            guard xmlAddPrevSibling(first, child) != nil else {
+                xmlFreeNode(child)
+                throw .allocationFailed
+            }
+            tree.didAttach(child)
+        } else {
+            _ = try append(child)
+        }
         return element
     }
 

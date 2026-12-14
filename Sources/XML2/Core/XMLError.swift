@@ -48,6 +48,8 @@ public enum XMLError: Error, Equatable, Sendable {
     case invalidNamespace(String)
     /// The supplied XPath expression could not be compiled or evaluated.
     case invalidXPath(String)
+    /// The CSS selector is malformed or uses unsupported syntax.
+    case invalidSelector(String)
     /// The named variable could not be bound or removed.
     case invalidXPathVariable(String)
     /// The named extension function could not be registered or executed.

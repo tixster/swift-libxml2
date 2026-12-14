@@ -120,12 +120,14 @@ extension XMLNode {
 extension XMLDocument.Tree {
     fileprivate func withSerializedBytes<Result: ~Copyable>(
         node: xmlNodePtr? = nil,
+        syntax: XMLDocument.Format? = nil,
+        childrenOnly: Bool = false,
         encoding: XMLDocument.Encoding?,
         options: XMLDocument.SerializationOptions,
         body: (Span<UInt8>) throws(XMLError) -> Result
     ) throws(XMLError) -> Result {
         defer { withExtendedLifetime(self) {} }
-        let html = pointer.pointee.type == XML_HTML_DOCUMENT_NODE
+        let html = syntax.map { $0 == .html } ?? (pointer.pointee.type == XML_HTML_DOCUMENT_NODE)
         if html && node == nil && encoding == nil && options.isEmpty {
             var size: Int32 = 0
             guard let bytes = swiftHTMLDump(pointer, &size) else { throw .serializationFailed }
@@ -145,9 +147,23 @@ extension XMLDocument.Tree {
         guard let context = xmlSaveToBuffer(buffer, (encoding ?? .utf8).rawValue, flags) else {
             throw .serializationFailed
         }
-        let status = if let node { xmlSaveTree(context, node) } else { xmlSaveDoc(context, copy ?? pointer) }
+        var failed = false
+        if let node, childrenOnly {
+            var current = node.pointee.children
+            while let child = current {
+                if xmlSaveTree(context, child) < 0 {
+                    failed = true
+                    break
+                }
+                current = child.pointee.next
+            }
+        } else if let node {
+            failed = xmlSaveTree(context, node) < 0
+        } else {
+            failed = xmlSaveDoc(context, copy ?? pointer) < 0
+        }
         let closed = xmlSaveClose(context)
-        guard status >= 0, closed >= 0, let bytes = xmlBufferContent(buffer) else { throw .serializationFailed }
+        guard !failed, closed >= 0, let bytes = xmlBufferContent(buffer) else { throw .serializationFailed }
         let span = unsafe Span<UInt8>(_unsafeStart: bytes, count: Int(xmlBufferLength(buffer)))
         return try body(span)
     }
@@ -194,5 +210,31 @@ extension XMLDocument {
     ///   - options: Formatting and declaration flags for the output.
     public func xmlString(options: SerializationOptions = []) throws(XMLError) -> String {
         try serializedString(options: options)
+    }
+}
+
+extension XMLElement {
+    /// Serializes all child nodes in HTML syntax.
+    public func innerHTML() throws(XMLError) -> String { try markup(.html, childrenOnly: true) }
+
+    /// Serializes the element and its contents in HTML syntax.
+    public func outerHTML() throws(XMLError) -> String { try markup(.html, childrenOnly: false) }
+
+    /// Serializes all child nodes in XML syntax in the current namespace context.
+    public func innerXML() throws(XMLError) -> String { try markup(.xml, childrenOnly: true) }
+
+    /// Serializes the element and its contents in XML syntax in the current namespace context.
+    public func outerXML() throws(XMLError) -> String { try markup(.xml, childrenOnly: false) }
+
+    private func markup(_ syntax: XMLDocument.Format, childrenOnly: Bool) throws(XMLError) -> String {
+        if childrenOnly && isEmpty { return "" }
+        return try tree.withSerializedBytes(
+            node: pointer,
+            syntax: syntax,
+            childrenOnly: childrenOnly,
+            encoding: .utf8,
+            options: [],
+            body: XMLDocument.decodeUTF8
+        )
     }
 }

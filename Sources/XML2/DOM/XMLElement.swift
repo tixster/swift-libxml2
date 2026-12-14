@@ -38,13 +38,7 @@ public struct XMLElement {
     ///   - token: A single class name without ASCII whitespace.
     public func hasClass(_ token: String) -> Bool {
         guard !token.isEmpty, let classes = self[attribute: "class"] else { return false }
-        // HTML separates tokens with ASCII whitespace, including form feed.
-        return classes.utf8.split { byte in
-            switch byte {
-            case 9, 10, 12, 13, 32: true
-            default: false
-            }
-        }.contains { $0.elementsEqual(token.utf8) }
+        return classes.utf8.split(whereSeparator: isHTMLSpace).contains { $0.elementsEqual(token.utf8) }
     }
 
     /// Reads an unqualified attribute, returning nil if absent.

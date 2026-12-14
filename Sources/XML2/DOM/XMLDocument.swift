@@ -5,6 +5,7 @@ public struct XMLDocument: ~Copyable {
     /// The document and its elements share the lifetime of a single libxml2 tree.
     final class Tree {
         let pointer: xmlDocPtr
+        var sourceURI: XMLURI?
 
         init(_ pointer: xmlDocPtr) {
             self.pointer = pointer

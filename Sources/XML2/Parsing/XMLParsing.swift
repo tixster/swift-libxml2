@@ -69,11 +69,13 @@ extension XMLDocument {
     ///   - source: The input XML string.
     ///   - format: The XML or HTML parsing mode.
     ///   - options: Parser flags for this input.
+    ///   - baseURI: The source location for resolving relative references without loading resources.
     ///   - onDiagnostic: Receives each diagnostic synchronously before parsing returns.
     public init(
         _ source: String,
         format: Format = .xml,
         options: ParseOptions = [],
+        baseURI: XMLURI? = nil,
         onDiagnostic: (XMLDiagnostic) -> Void = { _ in }
     ) throws(XMLError) {
         var source = source
@@ -82,6 +84,7 @@ extension XMLDocument {
         }
         self.tree = try result.get()
         self.format = format
+        if let baseURI { tree.setSourceURI(baseURI) }
     }
 
     /// Omit the encoding for libxml2 detection.
@@ -91,12 +94,14 @@ extension XMLDocument {
     ///   - format: The XML or HTML parsing mode.
     ///   - encoding: The input character encoding, or nil for automatic detection.
     ///   - options: Parser flags for this input.
+    ///   - baseURI: The source location for resolving relative references without loading resources.
     ///   - onDiagnostic: Receives each diagnostic synchronously before parsing returns.
     public init(
         data: Data,
         format: Format = .xml,
         encoding: Encoding? = nil,
         options: ParseOptions = [],
+        baseURI: XMLURI? = nil,
         onDiagnostic: (XMLDiagnostic) -> Void = { _ in }
     ) throws(XMLError) {
         try self.init(
@@ -104,6 +109,7 @@ extension XMLDocument {
             format: format,
             encoding: encoding,
             options: options,
+            baseURI: baseURI,
             onDiagnostic: onDiagnostic
         )
     }
@@ -115,12 +121,14 @@ extension XMLDocument {
     ///   - format: The XML or HTML parsing mode.
     ///   - encoding: The input character encoding, or nil for automatic detection.
     ///   - options: Parser flags for this input.
+    ///   - baseURI: The source location for resolving relative references without loading resources.
     ///   - onDiagnostic: Receives each diagnostic synchronously before parsing returns.
     public init(
         bytes: Span<UInt8>,
         format: Format = .xml,
         encoding: Encoding? = nil,
         options: ParseOptions = [],
+        baseURI: XMLURI? = nil,
         onDiagnostic: (XMLDiagnostic) -> Void = { _ in }
     ) throws(XMLError) {
         self.tree = try Self.parse(
@@ -131,6 +139,7 @@ extension XMLDocument {
             onDiagnostic: onDiagnostic
         ).get()
         self.format = format
+        if let baseURI { tree.setSourceURI(baseURI) }
     }
 
     private static func parse(

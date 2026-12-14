@@ -63,9 +63,10 @@ public struct XMLURI: Equatable, Sendable, CustomStringConvertible {
 }
 
 extension XMLElement {
-    /// The effective xml:base after resolving ancestor declarations.
+    /// The effective XML or HTML base, including the supplied document location.
     public var baseURI: XMLURI? {
         defer { withExtendedLifetime(tree) {} }
+        if tree.isHTML { return tree.htmlBaseURI }
         guard let value = OwnedXMLString(xmlNodeGetBase(tree.pointer, pointer))?.string else { return nil }
         return try? XMLURI(value)
     }

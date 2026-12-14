@@ -6,7 +6,7 @@
 [![Platforms](https://img.shields.io/badge/Platforms-Apple%20%7C%20Linux%20%7C%20Windows%20%28experimental%29-blue)](#installation)
 [![SPM](https://img.shields.io/badge/SPM-compatible-brightgreen)](Package.swift)
 
-A Swift 6.4 wrapper around [libxml2](https://gnome.pages.gitlab.gnome.org/libxml2/).
+A Swift 6 wrapper around [libxml2](https://gnome.pages.gitlab.gnome.org/libxml2/).
 Use the `XML2` module to parse XML and HTML, edit a document tree, query it with
 XPath, validate a schema or process an XML stream one event at a time.
 

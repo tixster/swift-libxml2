@@ -141,7 +141,7 @@ extension XMLNode {
     /// Pin inherited bindings before their declaring ancestors leave scope.
     /// An empty default declaration prevents an unqualified subtree from
     /// silently acquiring its new parent's namespace on serialization.
-    private func preserveNamespaces(on root: xmlNodePtr, under destination: XMLElement?) throws(XMLError) {
+    fileprivate func preserveNamespaces(on root: xmlNodePtr, under destination: XMLElement?) throws(XMLError) {
         guard let element else { return }
         let target = XMLElement(tree: destination?.tree ?? tree, pointer: root)
         var declared = Set(target.namespaceDeclarations.map(\.prefix))
@@ -158,5 +158,50 @@ extension XMLNode {
         {
             guard xmlNewNs(root, "", nil) != nil else { throw .allocationFailed }
         }
+    }
+}
+
+extension XMLElement {
+    /// Detaches this element, retaining its subtree. The document root cannot be removed.
+    public func remove() throws(XMLError) { try node.remove() }
+
+    /// Detaches all child nodes. Existing handles remain usable.
+    public func removeChildren() throws(XMLError) {
+        for child in childNodes { try child.remove() }
+    }
+
+    /// Replaces the full contents with literal text, retaining detached handles.
+    ///
+    /// - Parameter text: The replacement text. An empty string leaves no children.
+    public func setText(_ text: String) throws(XMLError) {
+        try validateContent(text)
+        try removeChildren()
+        if !text.isEmpty { try appendText(text) }
+    }
+
+    /// Replaces this wrapper with its children in document order. The root cannot be unwrapped.
+    /// Text is copied because libxml2 can merge and free an inserted text node.
+    public func unwrap() throws(XMLError) {
+        guard let parent else { throw .invalidTreeOperation }
+        let contents = childNodes
+        for child in contents {
+            try child.preserveNamespaces(on: child.pointer, under: parent)
+        }
+        for child in contents {
+            if child.kind == .text {
+                guard let copy = xmlDocCopyNode(child.pointer, tree.pointer, 1) else { throw .allocationFailed }
+                guard xmlAddPrevSibling(pointer, copy) != nil else {
+                    xmlFreeNode(copy)
+                    throw .allocationFailed
+                }
+                try child.remove()
+            } else {
+                xmlUnlinkNode(child.pointer)
+                tree.retainDetached(child.pointer)
+                guard xmlAddPrevSibling(pointer, child.pointer) != nil else { throw .allocationFailed }
+                tree.didAttach(child.pointer)
+            }
+        }
+        try remove()
     }
 }

@@ -15,6 +15,7 @@ Choose a reader when events can be processed in order.
 - <doc:ReadingBooks>
 - <doc:Parsing>
 - <doc:Trees>
+- <doc:HTML>
 - <doc:Output>
 - <doc:Streams>
 - <doc:Queries>
