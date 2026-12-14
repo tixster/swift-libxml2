@@ -16,15 +16,9 @@ extension XMLDocument {
         try XMLFeature.xInclude.require()
         try url.requireLocalXMLFile()
         guard format == .xml else { throw .invalidTreeOperation }
-        guard let copy = xmlCopyDoc(tree.pointer, 1) else { throw .allocationFailed }
-        let owner = Tree(copy)
-        guard swiftXMLInclude(copy, url.absoluteString) >= 0 else { throw .includeFailed }
-        return XMLDocument(includedTree: owner)
-    }
-
-    private init(includedTree: Tree) {
-        tree = includedTree
-        format = .xml
+        let result = try clone()
+        guard swiftXMLInclude(result.tree.pointer, url.absoluteString) >= 0 else { throw .includeFailed }
+        return result
     }
 }
 
@@ -46,8 +40,7 @@ extension XMLDocument {
     public func resolvingXIncludes(baseURI: XMLURI, resolver: XMLResourceResolver) throws(XMLError) -> XMLDocument {
         guard format == .xml else { throw .invalidTreeOperation }
         guard xmlGetIntSubset(tree.pointer) == nil else { throw .externalResourceDenied }
-        guard let copy = xmlCopyDoc(tree.pointer, 1) else { throw .allocationFailed }
-        let result = XMLDocument(includedTree: Tree(copy))
+        let result = try clone()
         try result.expandIncludes(baseURI, graph: XMLResourceGraph(resolver))
         return result
     }

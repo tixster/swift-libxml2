@@ -61,6 +61,21 @@ public struct XMLDocument: ~Copyable {
         self.format = .xml
     }
 
+    private init(tree: Tree, format: Format) {
+        self.tree = tree
+        self.format = format
+    }
+
+    /// Returns a deep copy of the document, preserving its format and source URI.
+    ///
+    /// Edits to either tree leave the other unchanged. Detached nodes are excluded.
+    public func clone() throws(XMLError) -> XMLDocument {
+        guard let pointer = xmlCopyDoc(tree.pointer, 1) else { throw .allocationFailed }
+        let copy = Tree(pointer)
+        copy.sourceURI = tree.sourceURI
+        return XMLDocument(tree: copy, format: format)
+    }
+
     /// The document element, or nil if no element exists.
     public var root: XMLElement? {
         xmlDocGetRootElement(tree.pointer).map { XMLElement(tree: tree, pointer: $0) }

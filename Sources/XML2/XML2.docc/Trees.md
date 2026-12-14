@@ -125,6 +125,11 @@ if let root = document.root, let item = root.children.first, let archive = root.
 
 ## Ownership
 
+Use `let copy = try document.clone()` to make an independent copy of the
+entire XML or HTML document. The copy preserves the source URI and includes
+comments and processing instructions outside the root. Detached nodes stay
+with the original tree.
+
 `XMLDocument` is noncopyable. Use `borrowing XMLDocument` for read-only function
 parameters and `consuming XMLDocument` to transfer ownership. Elements are copyable
 and retain the shared C tree, so XPath results remain valid after the document goes

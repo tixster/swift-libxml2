@@ -20,6 +20,29 @@ private typealias Document = XML2::XMLDocument
     #expect(try child.elements(matching: "./b").first?.text == "мир")
 }
 
+@Test func cloneEntireDocument() throws {
+    let original = try Document("<?before test?><r xmlns:p='urn:p'><p:item id='1'>text</p:item></r><!--after-->")
+    let copy = try original.clone()
+    let serialized = try original.serializedString()
+    #expect(try copy.serializedString() == serialized)
+
+    let item = try #require(copy.root?.children.first)
+    #expect(item.namespaceURI == "urn:p")
+    try item.setAttribute("id", value: "2")
+    #expect(try original.serializedString() == serialized)
+    try original.root?.children.first?.node.remove()
+    #expect(copy.root?.children.first?[attribute: "id"] == "2")
+}
+
+@Test func htmlCloneOutlivesOriginal() throws {
+    let copy = try Document(
+        html: "<base href='assets/'><a href='book'>Read</a>",
+        baseURI: XMLURI("https://example.org/docs/")
+    ).clone()
+    let link = try #require(copy.links.first)
+    #expect(try link.resolvedURI(for: "href")?.string == "https://example.org/docs/assets/book")
+}
+
 @Test func ownershipTransfer() throws {
     func rootName(_ document: borrowing Document) -> String? { document.root?.name }
     func select(_ document: consuming Document) throws -> [XML2::XMLElement] {
