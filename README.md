@@ -14,8 +14,7 @@ edit a document tree, validate a schema or process XML one event at a time.
 
 ## Installation
 
-The examples use the API on `main`. Add the package to `Package.swift` and
-link the `XML2` product to your target.
+Add the package to `Package.swift` and link the `XML2` product to your target.
 
 ```swift
 dependencies: [
